@@ -1,0 +1,37 @@
+name: Generate Certificate and P12 File
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  generate-cert:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v2
+
+    - name: Set up OpenSSL
+      run: sudo apt-get install -y openssl
+
+    - name: Generate private key
+      run: openssl genpkey -algorithm RSA -out private_key.pem -pkeyopt rsa_keygen_bits:2048
+
+    - name: Generate certificate signing request
+      run: openssl req -new -key private_key.pem -out certificate_request.csr
+
+    - name: Generate self-signed certificate
+      run: openssl x509 -req -days 365 -in certificate_request.csr -signkey private_key.pem -out certificate.crt
+
+    - name: Create PKCS#12 file
+      run: openssl pkcs12 -export -out certificate.p12 -inkey private_key.pem -in certificate.crt -passout pass: Super1234
+
+    - name: Commit files
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add private_key.pem certificate_request.csr certificate.crt certificate.p12
+        git commit -m "Add generated certificate and P12 file"
+        git push
